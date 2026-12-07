@@ -22,6 +22,7 @@ export async function vistaReservar(main, params, reservaId = null) {
   const resum = h('div', { class: 'alert alert-light border', 'aria-live': 'polite' });
   const boto = h('button', { type: 'submit', class: 'btn btn-primary btn-lg' }, reserva ? 'Desar canvis' : 'Confirmar reserva');
   let horaTriada = reserva?.hora ?? null;
+  let veureTotes = false;
 
   function actualitzarResum() {
     const durada = Number(selDurada.value);
@@ -37,18 +38,26 @@ export async function vistaReservar(main, params, reservaId = null) {
       const d = await api.get('disponibilitat', { pista_id: pista.id, dia: inputDia.value, durada: selDurada.value, reserva_id: reserva?.id });
       if (!d.franges.some((f) => f.hora === horaTriada && f.disponible)) horaTriada = null;
       const lliures = d.franges.filter((f) => f.disponible).length;
+      // Per defecte només es mostren les hores lliures: la graella és més curta i
+      // es llegeix millor amb el text ampliat (persona Marta).
+      const graella = h('div', { class: `franges${veureTotes ? '' : ' nomes-lliures'}` }, d.franges.map((f) => {
+        const id = `hora-${f.hora.replace(':', '')}`;
+        const motiu = f.ocupada ? 'ocupada' : f.passada ? 'passada' : 'lliure';
+        const classe = f.disponible ? '' : ' no-disponible';
+        const radio = h('input', { type: 'radio', class: `btn-check${classe}`, name: 'hora', id, value: f.hora, disabled: !f.disponible, checked: f.hora === horaTriada, required: true,
+          onChange: () => { horaTriada = f.hora; actualitzarResum(); } });
+        return [radio, h('label', { class: `btn ${f.disponible ? 'btn-outline-primary' : 'btn-outline-secondary'}${classe}`, for: id },
+          f.hora, f.disponible ? null : h('span', { class: 'motiu' }, motiu))];
+      }));
       buidar(zonaFranges,
         h('legend', { class: 'form-label fs-6' }, 'Hora d’inici ', h('span', { class: 'text-danger', 'aria-hidden': 'true' }, '*'),
           h('span', { class: 'text-secondary small ms-2' }, `(${lliures} franges lliures)`)),
         lliures === 0 ? h('p', { class: 'text-secondary' }, 'No hi ha franges lliures aquest dia. Prova un altre dia o una durada més curta.') : null,
-        h('div', { class: 'franges' }, d.franges.map((f) => {
-          const id = `hora-${f.hora.replace(':', '')}`;
-          const radio = h('input', { type: 'radio', class: 'btn-check', name: 'hora', id, value: f.hora, disabled: !f.disponible, checked: f.hora === horaTriada, required: true,
-            onChange: () => { horaTriada = f.hora; actualitzarResum(); } });
-          const motiu = f.ocupada ? 'ocupada' : f.passada ? 'passada' : 'lliure';
-          return [radio, h('label', { class: `btn ${f.disponible ? 'btn-outline-primary' : 'btn-outline-secondary'}`, for: id, title: `${f.hora} (${motiu})` },
-            f.hora, f.disponible ? null : h('span', { class: 'visually-hidden' }, ` (${motiu})`))];
-        })));
+        d.franges.length > lliures ? h('div', { class: 'form-check form-switch mb-2' },
+          h('input', { class: 'form-check-input', type: 'checkbox', role: 'switch', id: 'f-veure-totes', checked: veureTotes,
+            onChange: (e) => { veureTotes = e.target.checked; graella.classList.toggle('nomes-lliures', !veureTotes); } }),
+          h('label', { class: 'form-check-label', for: 'f-veure-totes' }, 'Mostrar també les hores ocupades o passades')) : null,
+        graella);
       actualitzarResum();
     } catch (e) {
       buidar(zonaFranges, h('div', { class: 'alert alert-danger', role: 'alert' }, e.message));
@@ -64,7 +73,7 @@ export async function vistaReservar(main, params, reservaId = null) {
       try {
         if (reserva) await api.put('reserves', reserva.id, cos);
         else await api.post('reserves', cos);
-        exit(reserva ? 'Reserva modificada correctament.' : 'Reserva confirmada! La trobaràs a «Les meves reserves».');
+        exit(reserva ? 'Reserva modificada correctament.' : 'Reserva confirmada! La trobaràs a "Les meves reserves".');
         navegar('/reserves');
       } catch (err) {
         if (err.errors) mostrarErrors(form, err.errors);
