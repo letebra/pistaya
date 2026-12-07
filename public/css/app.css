@@ -27,7 +27,7 @@
 .targeta-acces { max-width: 440px; }
 .ample-560 { max-width: 560px; }
 .ample-360 { max-width: 360px; }
-.franges { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.4rem), 1fr)); gap: .5rem; }
+.franges { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 4rem), 1fr)); gap: .5rem; }
 .franges .btn { padding: .45rem .25rem; line-height: 1.2; overflow-wrap: anywhere; }
 /* Hores no disponibles: vora discontínua i el motiu escrit (no només color o ratllat). */
 .franges .btn-outline-secondary { border-style: dashed; color: #495057; background: #f1f3f5; }
@@ -36,3 +36,5 @@
 :focus-visible { outline: 3px solid #f0a202 !important; outline-offset: 2px; }
 main:focus, h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.form-check-input:checked { background-color: #0b5e43; border-color: #0b5e43; }
+.form-check-input:focus { border-color: #0b5e43; box-shadow: 0 0 0 .25rem rgba(11, 94, 67, .25); }

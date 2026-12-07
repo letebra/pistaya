@@ -20,7 +20,7 @@ export async function vistaPerfil(main) {
   } },
   camp({ nom: 'nom', etiqueta: 'Nom', valor: u.nom, obligatori: true, minlength: 2, maxlength: 80, autocomplete: 'name' }),
   camp({ nom: 'email', etiqueta: 'Correu electrònic', tipus: 'email', valor: u.email, disabled: true, ajuda: 'El correu no es pot canviar.' }),
-  camp({ nom: 'telefon', etiqueta: 'Telèfon', tipus: 'tel', valor: u.telefon ?? '', pattern: '[0-9 +]{9,15}', title: 'Només números, espais i +, entre 9 i 15 caràcters.', autocomplete: 'tel', ajuda: 'Opcional. Només el veu l’administració.' }),
+  camp({ nom: 'telefon', etiqueta: 'Telèfon', tipus: 'tel', valor: u.telefon ?? '', pattern: '[0-9 +]{9,15}', title: 'Només números, espais i +, entre 9 i 15 caràcters.', autocomplete: 'tel', ajuda: 'Opcional. Només el veu la persona gestora de les instal·lacions on reserves.' }),
   boto);
   buidar(main, h('h1', { class: 'h2' }, 'El meu perfil'),
     h('p', { class: 'text-secondary' }, `Rol: ${usuari()?.rol === 'admin' ? 'administració' : 'persona usuària'}`),

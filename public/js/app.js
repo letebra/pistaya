@@ -57,7 +57,7 @@ async function encaminar() {
   // El rol es torna a consultar al servidor abans d'obrir l'administració.
   if (r.acces === 'admin') await refrescarPerfil();
   if (r.acces === 'admin' && !esAdmin()) {
-    error('Aquesta secció és només per a l’administració.');
+    error('Aquesta secció és només per a les persones gestores d’instal·lacions.');
     return navegar('/');
   }
 
