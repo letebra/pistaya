@@ -1,9 +1,9 @@
 // API REST de negoci · /api/pistes
-//   GET    /api/pistes[?installacio_id=&esport=&actives=1]   llistat amb instal·lació
+//   GET    /api/pistes[?installacio_id=&esport=&actives=1&gestionades=1]   llistat amb instal·lació
 //   GET    /api/pistes?id=1                                  detall
-//   POST   /api/pistes                                       crear      (admin)
-//   PUT    /api/pistes?id=1                                  modificar  (admin)
-//   DELETE /api/pistes?id=1                                  eliminar   (admin)
+//   POST   /api/pistes                                       crear      (admin gestora)
+//   PUT    /api/pistes?id=1                                  modificar  (admin gestora)
+//   DELETE /api/pistes?id=1                                  eliminar   (admin gestora)
 import { apiRest } from '../lib/http.js';
 import { identificar, requerirAdmin } from '../lib/negoci/sessio.js';
 import { Pistes } from '../lib/negoci/serveis.js';

@@ -20,9 +20,11 @@ create table if not exists public.usuaris (
   creat_el   timestamptz not null default now()
 );
 
--- Instal·lacions esportives
+-- Instal·lacions esportives. Cada una té els seus horaris d'obertura i una
+-- persona gestora (rol admin), que és l'única que la pot gestionar.
 create table if not exists public.installacions (
   id         bigint generated always as identity primary key,
+  gestor_id  uuid references public.usuaris (id) on delete set null default auth.uid(),
   nom        text not null unique check (char_length(nom) between 3 and 80),
   adreca     text not null check (char_length(adreca) between 5 and 120),
   ciutat     text not null check (char_length(ciutat) between 2 and 60),
@@ -65,6 +67,11 @@ create table if not exists public.reserves (
   ) where (estat = 'confirmada')
 );
 
+-- (si la taula ja existia d'abans)
+alter table public.installacions
+  add column if not exists gestor_id uuid references public.usuaris (id) on delete set null default auth.uid();
+
+create index if not exists idx_installacions_gestor on public.installacions (gestor_id);
 create index if not exists idx_pistes_installacio on public.pistes (installacio_id);
 create index if not exists idx_reserves_usuari on public.reserves (usuari_id);
 create index if not exists idx_reserves_pista_inici on public.reserves (pista_id, inici);
@@ -79,6 +86,37 @@ returns boolean
 language sql stable security definer set search_path = public
 as $$
   select exists (select 1 from public.usuaris where id = auth.uid() and rol = 'admin');
+$$;
+
+-- Retorna true si la persona connectada és admin i gestora d'aquesta instal·lació.
+create or replace function public.gestiona_installacio(p_installacio bigint)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (
+    select 1 from public.installacions i
+    join public.usuaris u on u.id = i.gestor_id
+    where i.id = p_installacio and i.gestor_id = auth.uid() and u.rol = 'admin');
+$$;
+
+-- El mateix per a una pista (a través de la seva instal·lació).
+create or replace function public.gestiona_pista(p_pista bigint)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.pistes p
+                 where p.id = p_pista and public.gestiona_installacio(p.installacio_id));
+$$;
+
+-- true si la persona ha reservat alguna pista que gestiono (per veure'n el nom i el correu).
+create or replace function public.es_client_meu(p_usuari uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (
+    select 1 from public.reserves r
+    join public.pistes p on p.id = r.pista_id
+    where r.usuari_id = p_usuari and public.gestiona_installacio(p.installacio_id));
 $$;
 
 -- Franges ocupades d'una pista en un dia (sense dades personals).
@@ -150,48 +188,54 @@ alter table public.installacions enable row level security;
 alter table public.pistes        enable row level security;
 alter table public.reserves      enable row level security;
 
--- usuaris
+-- usuaris: cadascú veu i edita el seu perfil; la persona gestora veu el nom i
+-- el correu de qui ha reservat les seves pistes.
 drop policy if exists usuaris_select on public.usuaris;
 create policy usuaris_select on public.usuaris for select to authenticated
-  using (id = auth.uid() or public.es_admin());
+  using (id = auth.uid() or public.es_client_meu(id));
 drop policy if exists usuaris_update on public.usuaris;
 create policy usuaris_update on public.usuaris for update to authenticated
-  using (id = auth.uid() or public.es_admin())
-  with check (id = auth.uid() or public.es_admin());
+  using (id = auth.uid()) with check (id = auth.uid());
 drop policy if exists usuaris_delete on public.usuaris;
-create policy usuaris_delete on public.usuaris for delete to authenticated
-  using (public.es_admin());
 
--- installacions: lectura pública, escriptura només admin
+-- installacions: lectura pública; només la persona gestora modifica o elimina
+-- la seva, i qui en crea una en queda com a gestora.
 drop policy if exists installacions_select on public.installacions;
 create policy installacions_select on public.installacions for select to anon, authenticated
   using (true);
 drop policy if exists installacions_admin on public.installacions;
-create policy installacions_admin on public.installacions for all to authenticated
-  using (public.es_admin()) with check (public.es_admin());
+drop policy if exists installacions_insert on public.installacions;
+create policy installacions_insert on public.installacions for insert to authenticated
+  with check (public.es_admin() and gestor_id = auth.uid());
+drop policy if exists installacions_update on public.installacions;
+create policy installacions_update on public.installacions for update to authenticated
+  using (public.gestiona_installacio(id)) with check (gestor_id = auth.uid());
+drop policy if exists installacions_delete on public.installacions;
+create policy installacions_delete on public.installacions for delete to authenticated
+  using (public.gestiona_installacio(id));
 
--- pistes: lectura pública, escriptura només admin
+-- pistes: lectura pública; escriptura només de la gestora de la instal·lació
 drop policy if exists pistes_select on public.pistes;
 create policy pistes_select on public.pistes for select to anon, authenticated
   using (true);
 drop policy if exists pistes_admin on public.pistes;
 create policy pistes_admin on public.pistes for all to authenticated
-  using (public.es_admin()) with check (public.es_admin());
+  using (public.gestiona_installacio(installacio_id)) with check (public.gestiona_installacio(installacio_id));
 
--- reserves: cadascú les seves; admin totes
+-- reserves: cadascú les seves; la gestora, les de les seves pistes
 drop policy if exists reserves_select on public.reserves;
 create policy reserves_select on public.reserves for select to authenticated
-  using (usuari_id = auth.uid() or public.es_admin());
+  using (usuari_id = auth.uid() or public.gestiona_pista(pista_id));
 drop policy if exists reserves_insert on public.reserves;
 create policy reserves_insert on public.reserves for insert to authenticated
   with check (usuari_id = auth.uid());
 drop policy if exists reserves_update on public.reserves;
 create policy reserves_update on public.reserves for update to authenticated
-  using (usuari_id = auth.uid() or public.es_admin())
-  with check (usuari_id = auth.uid() or public.es_admin());
+  using (usuari_id = auth.uid() or public.gestiona_pista(pista_id))
+  with check (usuari_id = auth.uid() or public.gestiona_pista(pista_id));
 drop policy if exists reserves_delete on public.reserves;
 create policy reserves_delete on public.reserves for delete to authenticated
-  using (usuari_id = auth.uid() or public.es_admin());
+  using (usuari_id = auth.uid() or public.gestiona_pista(pista_id));
 
 -- Permisos de l'API (el projecte no els dona automàticament). Les files que
 -- es poden veure o modificar les decideix RLS.
@@ -199,9 +243,13 @@ grant usage on schema public to anon, authenticated;
 grant select on public.installacions, public.pistes to anon, authenticated;
 grant insert, update, delete on public.installacions, public.pistes to authenticated;
 grant select, insert, update, delete on public.reserves to authenticated;
-grant select, update, delete on public.usuaris to authenticated;
+grant select, update on public.usuaris to authenticated;
 grant execute on function public.franges_ocupades(bigint, date) to anon, authenticated;
+revoke execute on function public.crear_perfil(), public.protegir_rol() from public, anon, authenticated; -- només com a triggers
+revoke execute on function public.es_admin() from public, anon;
 grant execute on function public.es_admin() to authenticated;
+revoke execute on function public.gestiona_installacio(bigint), public.gestiona_pista(bigint), public.es_client_meu(uuid) from public, anon;
+grant execute on function public.gestiona_installacio(bigint), public.gestiona_pista(bigint), public.es_client_meu(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 4. Dades de prova
@@ -227,5 +275,7 @@ from (values
 join public.installacions i on i.nom = p.installacio
 on conflict (installacio_id, nom) do nothing;
 
--- Per fer admin una persona (després de registrar-se):
+-- Per fer gestora una persona (després de registrar-se) i assignar-li una instal·lació:
 -- update public.usuaris set rol = 'admin' where email = 'correu@exemple.com';
+-- update public.installacions set gestor_id = (select id from public.usuaris where email = 'correu@exemple.com')
+--   where nom = 'Poliesportiu Can Mas';

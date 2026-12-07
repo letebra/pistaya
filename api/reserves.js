@@ -1,5 +1,5 @@
 // API REST de negoci · /api/reserves
-//   GET    /api/reserves[?dia=&meves=1]   reserves pròpies (admin: totes)
+//   GET    /api/reserves[?dia=&meves=1]   reserves pròpies (admin: les de les seves instal·lacions)
 //   GET    /api/reserves?id=1             detall
 //   POST   /api/reserves                  crear
 //   PUT    /api/reserves?id=1             modificar dia/hora/durada/pista

@@ -3,7 +3,7 @@
 Projecte 2 de *Programació d’Aplicacions en Tecnologia Web* (104740, UAB) · **Grup 8**
 Leo Teruel Bravo · Eric Aljama Doncel · Gerard Canet Armans
 
-PistaYa permet consultar instal·lacions esportives i les seves pistes, veure quines franges horàries estan lliures i reservar-les. L’administració gestiona instal·lacions, pistes i totes les reserves.
+PistaYa permet consultar instal·lacions esportives i les seves pistes, veure quines franges horàries estan lliures i reservar-les. Cada persona gestora (rol admin) gestiona només les seves instal·lacions, les pistes que hi ha i les reserves que s’hi fan.
 
 ## Arquitectura (3 capes, dèbilment acoblades)
 
@@ -27,7 +27,7 @@ Navegador (SPA, CSR)          Vercel (serverless Node.js)            Supabase
 * Registre i inici de sessió amb correu i contrasenya o amb **GitHub (OAuth)**.
 * Llistat d’instal·lacions amb cerca i filtre per esport; detall amb les seves pistes.
 * Reserva amb franges lliures en temps real, preu calculat al servidor, modificació, cancel·lació i historial.
-* Administració: CRUD d’instal·lacions i pistes; consulta, cancel·lació i eliminació de totes les reserves.
+* Administració per instal·lació: cada persona gestora fa el CRUD de les seves instal·lacions i pistes i consulta, cancel·la o elimina les reserves que s’hi fan.
 * Missatges de confirmació i d’error, diàlegs de confirmació, interfície responsiva i accessible (WCAG AA).
 
 ## Regles de negoci
@@ -37,11 +37,12 @@ Navegador (SPA, CSR)          Vercel (serverless Node.js)            Supabase
 3. No es reserva en el passat ni a més de 30 dies vista; màxim 3 reserves pendents per persona.
 4. Modificar o cancel·lar només fins a 2 hores abans de l’inici.
 5. No es pot eliminar una pista amb reserves (es desactiva) ni una instal·lació amb pistes.
+6. Cada instal·lació té una persona gestora (`gestor_id`): només ella la pot modificar, i també les seves pistes i reserves.
 
 ## Seguretat
 
 * Contrasenyes xifrades per Supabase Auth (bcrypt); sessions amb JWT verificat a cada petició.
-* Autorització doble: per codi a l’API (`requerirAdmin`) i per **RLS** a la base de dades.
+* Autorització doble: per codi a l’API (`requerirAdmin` i `requerirGestora`) i per **RLS** a la base de dades (`gestiona_installacio()`, `gestiona_pista()`).
 * Consultes parametritzades (PostgREST) → sense injecció SQL. Sanejament a la capa de negoci i renderització amb `textContent` → sense XSS. Capçaleres CSP, `X-Frame-Options`, `nosniff`.
 * No s’exposen dades sensibles: errors genèrics al client, cap secret al codi (només la clau pública *anon*).
 

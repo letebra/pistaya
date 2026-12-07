@@ -22,9 +22,9 @@ const RUTES = [
   { patro: /^\/perfil$/, vista: vistaPerfil, titol: 'El meu perfil', acces: 'sessio' },
   { patro: /^\/entrar$/, vista: vistaEntrar, titol: 'Iniciar sessió' },
   { patro: /^\/registre$/, vista: vistaRegistre, titol: 'Crear compte' },
-  { patro: /^\/admin\/installacions$/, vista: vistaAdminInstallacions, titol: 'Gestió d’instal·lacions', acces: 'admin' },
-  { patro: /^\/admin\/pistes$/, vista: vistaAdminPistes, titol: 'Gestió de pistes', acces: 'admin' },
-  { patro: /^\/admin\/reserves$/, vista: vistaAdminReserves, titol: 'Totes les reserves', acces: 'admin' },
+  { patro: /^\/admin\/installacions$/, vista: vistaAdminInstallacions, titol: 'Les meves instal·lacions', acces: 'admin' },
+  { patro: /^\/admin\/pistes$/, vista: vistaAdminPistes, titol: 'Pistes de les meves instal·lacions', acces: 'admin' },
+  { patro: /^\/admin\/reserves$/, vista: vistaAdminReserves, titol: 'Reserves de les meves instal·lacions', acces: 'admin' },
 ];
 
 const contingut = () => document.getElementById('contingut');
@@ -98,7 +98,7 @@ function pintarMenu() {
       h('ul', { class: 'dropdown-menu' },
         h('li', {}, h('a', { class: 'dropdown-item', href: '#/admin/installacions' }, 'Instal·lacions')),
         h('li', {}, h('a', { class: 'dropdown-item', href: '#/admin/pistes' }, 'Pistes')),
-        h('li', {}, h('a', { class: 'dropdown-item', href: '#/admin/reserves' }, 'Totes les reserves')))));
+        h('li', {}, h('a', { class: 'dropdown-item', href: '#/admin/reserves' }, 'Reserves')))));
   }
   buidar(document.getElementById('menu'), ...items);
 

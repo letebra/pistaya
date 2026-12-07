@@ -1,5 +1,5 @@
-// Vistes d'administració (només rol admin): CRUD d'instal·lacions i pistes,
-// i consulta/eliminació de totes les reserves.
+// Vistes d'administració (rol admin): cada persona gestora només veu i gestiona
+// les seves instal·lacions, les pistes d'aquestes i les reserves que hi ha.
 import { h, buidar, icona, ESPORTS, TIPUS, euros, dataLlarga, avui } from '../dom.js';
 import { api } from '../api.js';
 import { exit, error, confirmar, camp, validarFormulari, mostrarErrors, ambBotoOcupat, buit } from '../ui.js';
@@ -30,13 +30,13 @@ const taula = (capcalera, files) => h('div', { class: 'table-responsive' },
 
 // ---------------- Instal·lacions ----------------
 export async function vistaAdminInstallacions(main) {
-  const llista = await api.get('installacions');
+  const llista = await api.get('installacions', { gestionades: 1 });
   const zonaForm = h('div');
   const recarregar = () => vistaAdminInstallacions(main).catch((e) => error(e.message));
 
   function obrirForm(i = null) {
     buidar(zonaForm, panellFormulari({
-      titol: i ? `Editar «${i.nom}»` : 'Nova instal·lació',
+      titol: i ? `Editar "${i.nom}"` : 'Nova instal·lació',
       camps: h('div', { class: 'row' },
         h('div', { class: 'col-md-6' }, camp({ nom: 'nom', etiqueta: 'Nom', valor: i?.nom, obligatori: true, minlength: 3, maxlength: 80 })),
         h('div', { class: 'col-md-6' }, camp({ nom: 'ciutat', etiqueta: 'Ciutat', valor: i?.ciutat, obligatori: true, minlength: 2, maxlength: 60 })),
@@ -53,14 +53,15 @@ export async function vistaAdminInstallacions(main) {
   }
 
   async function eliminar(i) {
-    if (!await confirmar({ titol: 'Eliminar la instal·lació?', text: `«${i.nom}». Aquesta acció no es pot desfer.` })) return;
+    if (!await confirmar({ titol: 'Eliminar la instal·lació?', text: `"${i.nom}". Aquesta acció no es pot desfer.` })) return;
     try { await api.del('installacions', i.id); exit('Instal·lació eliminada.'); recarregar(); } catch (e) { error(e.message); }
   }
 
   buidar(main,
     h('div', { class: 'd-flex flex-wrap justify-content-between align-items-center gap-2 mb-3' },
-      h('h1', { class: 'h2 mb-0' }, 'Gestió d’instal·lacions'),
+      h('h1', { class: 'h2 mb-0' }, 'Les meves instal·lacions'),
       h('button', { type: 'button', class: 'btn btn-primary', onClick: () => obrirForm() }, icona('plus-lg'), ' Nova instal·lació')),
+    h('p', { class: 'text-secondary' }, 'Només veus les instal·lacions que gestiones. Si en crees una de nova, en seràs la persona gestora.'),
     zonaForm,
     llista.length ? taula(['Nom', 'Ciutat', 'Horari', 'Pistes', 'Accions'], llista.map((i) => h('tr', {},
       h('td', {}, h('strong', {}, i.nom), h('div', { class: 'small text-secondary' }, i.adreca)),
@@ -69,22 +70,22 @@ export async function vistaAdminInstallacions(main) {
       h('td', {}, h('a', { href: '#/admin/pistes', onClick: () => sessionStorage.setItem('filtreInstallacio', i.id) }, `${i.pistes.length}`)),
       h('td', { class: 'text-nowrap' },
         h('button', { type: 'button', class: 'btn btn-sm btn-outline-primary me-1', onClick: () => obrirForm(i), 'aria-label': `Editar ${i.nom}` }, icona('pencil'), ' Editar'),
-        h('button', { type: 'button', class: 'btn btn-sm btn-outline-danger', onClick: () => eliminar(i), 'aria-label': `Eliminar ${i.nom}` }, icona('trash'), ' Eliminar'))))) : buit('Encara no hi ha instal·lacions.'));
+        h('button', { type: 'button', class: 'btn btn-sm btn-outline-danger', onClick: () => eliminar(i), 'aria-label': `Eliminar ${i.nom}` }, icona('trash'), ' Eliminar'))))) : buit('Encara no gestiones cap instal·lació.'));
 }
 
 // ---------------- Pistes ----------------
 export async function vistaAdminPistes(main) {
-  const installacions = await api.get('installacions');
+  const installacions = await api.get('installacions', { gestionades: 1 });
   const filtreInicial = sessionStorage.getItem('filtreInstallacio') || '';
   sessionStorage.removeItem('filtreInstallacio');
-  const filtre = h('select', { id: 'filtre-inst', class: 'form-select' }, h('option', { value: '' }, 'Totes les instal·lacions'),
+  const filtre = h('select', { id: 'filtre-inst', class: 'form-select' }, h('option', { value: '' }, 'Totes les meves instal·lacions'),
     installacions.map((i) => h('option', { value: i.id, selected: String(i.id) === filtreInicial }, i.nom)));
   const zonaForm = h('div');
   const zonaTaula = h('div', { 'aria-live': 'polite' });
 
   async function pintar() {
     try {
-      const pistes = await api.get('pistes', { installacio_id: filtre.value });
+      const pistes = await api.get('pistes', { installacio_id: filtre.value, gestionades: 1 });
       buidar(zonaTaula, pistes.length ? taula(['Pista', 'Instal·lació', 'Esport', 'Preu/h', 'Estat', 'Accions'], pistes.map((p) => h('tr', {},
         h('td', {}, h('strong', {}, p.nom), h('div', { class: 'small text-secondary' }, TIPUS[p.tipus])),
         h('td', {}, p.installacions.nom),
@@ -100,7 +101,7 @@ export async function vistaAdminPistes(main) {
 
   function obrirForm(p = null) {
     buidar(zonaForm, panellFormulari({
-      titol: p ? `Editar «${p.nom}»` : 'Nova pista',
+      titol: p ? `Editar "${p.nom}"` : 'Nova pista',
       camps: h('div', { class: 'row' },
         h('div', { class: 'col-md-6' }, camp({ nom: 'installacio_id', etiqueta: 'Instal·lació', obligatori: true, valor: p?.installacio_id ?? filtre.value,
           opcions: [['', 'Tria una instal·lació…'], ...installacions.map((i) => [i.id, i.nom])] })),
@@ -123,21 +124,21 @@ export async function vistaAdminPistes(main) {
   }
 
   async function eliminar(p) {
-    if (!await confirmar({ titol: 'Eliminar la pista?', text: `«${p.nom}» de ${p.installacions.nom}. Només es pot eliminar si no té reserves.` })) return;
+    if (!await confirmar({ titol: 'Eliminar la pista?', text: `"${p.nom}" de ${p.installacions.nom}. Només es pot eliminar si no té reserves.` })) return;
     try { await api.del('pistes', p.id); exit('Pista eliminada.'); pintar(); } catch (e) { error(e.message); }
   }
 
   filtre.addEventListener('change', pintar);
   buidar(main,
     h('div', { class: 'd-flex flex-wrap justify-content-between align-items-center gap-2 mb-3' },
-      h('h1', { class: 'h2 mb-0' }, 'Gestió de pistes'),
+      h('h1', { class: 'h2 mb-0' }, 'Pistes de les meves instal·lacions'),
       h('button', { type: 'button', class: 'btn btn-primary', onClick: () => obrirForm() }, icona('plus-lg'), ' Nova pista')),
     h('div', { class: 'mb-3 ample-360' }, h('label', { for: 'filtre-inst', class: 'form-label' }, 'Filtrar per instal·lació'), filtre),
     zonaForm, zonaTaula);
   await pintar();
 }
 
-// ---------------- Reserves (totes) ----------------
+// ---------------- Reserves de les meves instal·lacions ----------------
 export async function vistaAdminReserves(main) {
   const dia = h('input', { id: 'filtre-dia', type: 'date', class: 'form-control', value: '' });
   const zona = h('div', { 'aria-live': 'polite' });
@@ -155,7 +156,7 @@ export async function vistaAdminReserves(main) {
           h('td', { class: 'text-nowrap' },
             r.estat === 'confirmada' && new Date(r.inici) > new Date()
               ? h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary me-1', onClick: () => cancellar(r) }, 'Cancel·lar') : null,
-            h('button', { type: 'button', class: 'btn btn-sm btn-outline-danger', onClick: () => eliminar(r), 'aria-label': `Eliminar reserva ${r.id}` }, icona('trash')))))) : buit('No hi ha reserves.'));
+            h('button', { type: 'button', class: 'btn btn-sm btn-outline-danger', onClick: () => eliminar(r), 'aria-label': `Eliminar reserva ${r.id}` }, icona('trash')))))) : buit('No hi ha reserves a les teves instal·lacions.'));
     } catch (e) { error(e.message); }
   }
   async function cancellar(r) {
@@ -167,7 +168,7 @@ export async function vistaAdminReserves(main) {
     try { await api.del('reserves', r.id); exit('Reserva eliminada.'); pintar(); } catch (e) { error(e.message); }
   }
   dia.addEventListener('change', pintar);
-  buidar(main, h('h1', { class: 'h2' }, 'Totes les reserves'),
+  buidar(main, h('h1', { class: 'h2' }, 'Reserves de les meves instal·lacions'),
     h('div', { class: 'row g-2 align-items-end mb-3' },
       h('div', { class: 'col-auto' }, h('label', { for: 'filtre-dia', class: 'form-label' }, 'Filtrar per dia'), dia),
       h('div', { class: 'col-auto' }, h('button', { type: 'button', class: 'btn btn-outline-secondary', onClick: () => { dia.value = avui(); pintar(); } }, 'Avui')),
